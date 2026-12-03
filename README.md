@@ -1,7 +1,7 @@
 # STAT110 · Eksamensøving
 
 Øvingsside for STAT110 Grunnkurs i statistikk (UiB), eksamen 7. desember 2026.
-Prøveeksamener, tidligere eksamener og temasett med automatisk retting av flervalg (med minuspoeng som i Inspera), selvretting av langsvar etter poengmal, formelark og tabeller, og en studieradar som viser hva du bør øve mer på.
+Prøveeksamener, tidligere eksamener og temasett med automatisk retting av flervalg (med minuspoeng som i Inspera), selvretting av langsvar etter poengmal eller AI-retting med Claude, formelark og tabeller, og en studieradar som viser hva du bør øve mer på.
 
 Statisk side uten byggesteg i nettleseren. Den publiseres med GitHub Pages fra `main`.
 
@@ -10,7 +10,7 @@ Statisk side uten byggesteg i nettleseren. Den publiseres med GitHub Pages fra `
 | Mappe/fil | Innhold |
 |---|---|
 | `index.html`, `eksamen.html`, `formelark.html`, `manual.html` | Sidene |
-| `js/` | `common.js` (markdown, KaTeX, lagring, poeng), `exam.js` (eksamensmotor), `home.js`, `formelark.js`, `manual.js` |
+| `js/` | `common.js` (markdown, KaTeX, lagring, poeng), `exam.js` (eksamensmotor), `ai.js` (AI-retting av langsvar), `home.js`, `formelark.js`, `manual.js` |
 | `content/*.yaml` | **Oppgavene** – ett sett per fil. Det er her innhold redigeres. |
 | `content/manual/*.yaml` | **Manualen** – `manual.yaml` (tittel og intro) og én fil per del (`01-…yaml`). |
 | `data/exams/*.json`, `data/manual.json` | Generert fra `content/` av `tools/build.py` (ikke rediger for hånd) |
@@ -32,6 +32,16 @@ Oppgavetyper:
 Temasett per tema (`tema-<id>`) genereres automatisk av `tools/build.py` fra alle oppgaver i tidligere eksamener og prøveeksamener, så de skal ikke skrives for hånd.
 
 Temaer (`topics`) er definert i `data/topics.json` og brukes av studieradaren. Hvert tema peker til en hovedseksjon i manualen (`manual`).
+
+## AI-retting av langsvar
+
+Langsvar kan rettes av Claude, i øvingsmodus underveis og på resultatsiden etter levering (én og én eller «Rett alle langsvar med AI»). Modellen får oppgaveteksten (med figurer), løsningsforslaget, poengmalen og svaret, og gir poeng per kriterium i poengmalen (halve poeng tillatt, følgefeil godtas), en kort oppsummering, en liste over feil og mangler og tips om hva du bør øve på. AI-poengene brukes i resultatet og studieradaren, og du kan overstyre dem ved å huke av i poengmalen selv.
+
+- Siden er statisk, så nettleseren kaller `api.anthropic.com` direkte med din egen API-nøkkel. Nøkkelen legges inn under «AI-innstillinger» og lagres bare i nettleserens localStorage, aldri i repoet.
+- Standardmodell er `claude-sonnet-5-5`. Opus, Haiku eller en egendefinert modell-ID kan velges i innstillingene.
+- Papirsvar: legg ved inntil 4 bilder av håndskrevet besvarelse. Bildene skaleres ned i nettleseren og lagres ikke.
+- Uten nøkkel: «Kopier retteprompt» kopierer en ferdig prompt med oppgave, løsningsforslag, poengmal og svar som kan limes inn i Claude.
+- Prompt og vurderingsformat ligger i `js/ai.js` (`SYSTEM` og verktøyet `registrer_vurdering`).
 
 ## Manualen
 

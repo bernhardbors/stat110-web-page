@@ -1,4 +1,5 @@
 import { getJSON, md, typeset, store, uid, scoreFlervalg, fmtP, pct, round2, allTasks, esc, fmtDuration } from "./common.js";
+import { aiBoxHtml, aiResultHtml, wireAiBox, aiSettings, openSettings, getPhotos } from "./ai.js";
 
 const params = new URLSearchParams(location.search);
 const examId = params.get("id");
@@ -62,7 +63,7 @@ function showStart(active, wanted) {
         <li><b>${nF.length}</b> flervalg (${sum(nF)} p)</li>
       </ul>
       <div class="prose small">
-        <p><strong>Langsvar:</strong> skriv i tekstfeltet eller på papir, slik som på eksamen. Etter levering ser du løsningsforslag og poengmal og retter deg selv.</p>
+        <p><strong>Langsvar:</strong> skriv i tekstfeltet eller på papir, slik som på eksamen. Etter levering ser du løsningsforslag og poengmal. Du kan rette deg selv, eller la AI rette svaret mot poengmalen og gi deg tilbakemelding (i øvingsmodus også underveis). Papirsvar kan rettes ved å legge ved et bilde.</p>
         <p><strong>Flervalg (flere svar):</strong> ett eller flere alternativ kan være riktige. Feil kryss gir minuspoeng, men aldri under 0 på oppgaven. Rettes automatisk.</p>
         <p>Formelsamling og tabeller åpner du med knappen <em>Formelark</em> øverst, som på Inspera.</p>
       </div>
@@ -134,6 +135,7 @@ function showTask(i) {
         </header>
         <div class="prose">${md(t.prompt)}</div>
         ${t.type === "flervalg" ? flervalgHtml(t, ans, practice && revealed) : langsvarHtml(t, ans)}
+        ${practice && t.type === "langsvar" ? aiBoxHtml(t.id, { existing: state.ai?.[t.id], paper: ans.paper }) : ""}
         <div class="practice-out">${practice && revealed ? feedbackHtml(t, ans) : ""}</div>
         <footer class="task-foot">
           <button class="btn" id="prev" ${i === 0 ? "disabled" : ""}>← Forrige</button>
@@ -170,6 +172,21 @@ function showTask(i) {
       save();
       updateNav();
     };
+    const box = app.querySelector(".ai-box");
+    if (box)
+      wireAiBox(box, {
+        exam,
+        examId,
+        task: t,
+        getAnswer: () => ta.value,
+        onResult: (r) => {
+          state.answers[t.id] = { ...(state.answers[t.id] || {}), text: ta.value };
+          state.ai = state.ai || {};
+          state.ai[t.id] = r;
+          save();
+          updateNav();
+        },
+      });
   }
   app.querySelector("#prev").onclick = () => showTask(i - 1);
   app.querySelector("#next") && (app.querySelector("#next").onclick = () => showTask(i + 1));
@@ -325,12 +342,22 @@ function submit(timeout) {
     run.tasks[t.id] =
       t.type === "flervalg"
         ? { type: t.type, topics: t.topics, max: t.points, score: scoreFlervalg(t, a.sel || []), assessed: true }
-        : { type: t.type, topics: t.topics, max: t.points, score: 0, assessed: false, checks: [] };
+        : langsvarRecord(t, a, state.ai?.[t.id]);
   }
   store.saveRun(run);
   store.clearActive(examId);
   history.replaceState(null, "", `?id=${examId}&run=${run.id}`);
   showResults(run);
+}
+
+function langsvarRecord(t, a, ai) {
+  const base = { type: t.type, topics: t.topics, max: t.points, score: 0, assessed: false, checks: [] };
+  if (ai && (ai.answerText || "") === (a.text || "")) return { ...base, ...fromAi(t, ai) };
+  return base;
+}
+
+function fromAi(t, ai) {
+  return { score: ai.score, assessed: true, checks: (ai.items || []).map((x) => x.p >= x.max), ai, source: "ai" };
 }
 
 // ---------- Resultater ----------
@@ -341,6 +368,8 @@ function totals(run) {
     flm = 0,
     ls = 0,
     lsm = 0,
+    nls = 0,
+    ai = 0,
     unassessed = 0;
   for (const t of tasks) {
     const r = run.tasks[t.id];
@@ -353,10 +382,12 @@ function totals(run) {
     } else {
       ls += r.score;
       lsm += r.max;
+      nls++;
+      if (r.ai && r.source !== "self") ai++;
       if (!r.assessed) unassessed++;
     }
   }
-  return { a: round2(a), m, fl: round2(fl), flm, ls: round2(ls), lsm, unassessed };
+  return { a: round2(a), m, fl: round2(fl), flm, ls: round2(ls), lsm, nls, ai, unassessed };
 }
 
 function showResults(run) {
@@ -378,16 +409,72 @@ function showResults(run) {
   renderSummary(run);
   typeset(app);
 
+  // AI-retting per oppgave
+  const aiRunners = {};
+  const refreshAi = (id) => {
+    const r = run.tasks[id];
+    const box = app.querySelector(`.ai-box[data-task="${CSS.escape(id)}"]`);
+    if (!box || !r.ai) return;
+    const out = box.querySelector(".ai-out");
+    out.innerHTML = aiResultHtml(r.ai, { showApply: r.score !== r.ai.score });
+    typeset(out);
+    const ap = out.querySelector(".ai-apply");
+    if (ap) ap.onclick = () => applyAi(id, r.ai);
+  };
+  const applyAi = (id, ai) => {
+    const t = tasks.find((x) => x.id === id);
+    Object.assign(run.tasks[id], fromAi(t, ai));
+    app.querySelectorAll(`.rubric input[data-task="${CSS.escape(id)}"]`).forEach((x, k) => (x.checked = !!run.tasks[id].checks[k]));
+    const ss = app.querySelector(`.self-score[data-task="${CSS.escape(id)}"]`);
+    if (ss) ss.value = ai.score;
+    app.querySelector(`#score-${cssId(id)}`).textContent = fmtP(ai.score);
+    store.saveRun(run);
+    renderSummary(run);
+    refreshAi(id);
+  };
+  app.querySelectorAll(".ai-box").forEach((box) => {
+    const id = box.dataset.task;
+    const t = tasks.find((x) => x.id === id);
+    aiRunners[id] = wireAiBox(box, {
+      exam,
+      examId,
+      task: t,
+      getAnswer: () => run.answers?.[id]?.text || "",
+      onResult: (ai) => applyAi(id, ai),
+      onPhotos: () => renderSummary(run),
+    });
+    refreshAi(id);
+  });
+  const gradeAll = async () => {
+    if (!aiSettings.hasKey()) return openSettings(gradeAll);
+    const todo = aiTodo(run);
+    for (const [k, t] of todo.entries()) {
+      const btn = app.querySelector("#ai-all");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = `Retter ${k + 1} av ${todo.length} …`;
+      }
+      const box = app.querySelector(`.ai-box[data-task="${CSS.escape(t.id)}"]`);
+      box?.scrollIntoView({ behavior: "smooth", block: "center" });
+      await aiRunners[t.id].run();
+    }
+    renderSummary(run);
+  };
+  app.querySelector("#summary").addEventListener("click", (e) => {
+    if (e.target.id === "ai-all") gradeAll();
+  });
+
   app.querySelectorAll(".rubric input").forEach((cb) => {
     cb.onchange = () => {
       const id = cb.dataset.task;
       const t = tasks.find((x) => x.id === id);
       const checks = [...app.querySelectorAll(`.rubric input[data-task="${id}"]`)].map((x) => x.checked);
       const score = round2(t.rubric.reduce((s, [p], k) => s + (checks[k] ? p : 0), 0));
-      Object.assign(run.tasks[id], { checks, score: Math.min(score, t.points), assessed: true });
+      Object.assign(run.tasks[id], { checks, score: Math.min(score, t.points), assessed: true, source: "self" });
       app.querySelector(`#score-${cssId(id)}`).textContent = fmtP(run.tasks[id].score);
       store.saveRun(run);
       renderSummary(run);
+      refreshAi(id);
     };
   });
   app.querySelectorAll(".self-score").forEach((inp) => {
@@ -395,22 +482,31 @@ function showResults(run) {
       const id = inp.dataset.task;
       const t = tasks.find((x) => x.id === id);
       const v = Math.max(0, Math.min(t.points, parseFloat(String(inp.value).replace(",", ".")) || 0));
-      Object.assign(run.tasks[id], { score: v, assessed: inp.value !== "" });
+      Object.assign(run.tasks[id], { score: v, assessed: inp.value !== "", source: "self" });
       store.saveRun(run);
       renderSummary(run);
+      refreshAi(id);
     };
   });
   app.querySelectorAll(".mark-zero").forEach((b) => {
     b.onclick = () => {
       const id = b.dataset.task;
-      Object.assign(run.tasks[id], { score: 0, assessed: true, checks: [] });
+      Object.assign(run.tasks[id], { score: 0, assessed: true, checks: [], source: "self" });
       app.querySelectorAll(`.rubric input[data-task="${id}"]`).forEach((x) => (x.checked = false));
       app.querySelector(`#score-${cssId(id)}`).textContent = "0";
       b.textContent = "Satt til 0 ✓";
       store.saveRun(run);
       renderSummary(run);
+      refreshAi(id);
     };
   });
+}
+
+// Langsvar med svar (tekst eller vedlagt bilde) som ikke er AI-rettet ennå
+function aiTodo(run) {
+  return tasks.filter(
+    (t) => t.type === "langsvar" && !run.tasks[t.id]?.ai && (run.answers?.[t.id]?.text?.trim() || getPhotos(examId, t.id).length)
+  );
 }
 
 function cssId(id) {
@@ -419,6 +515,7 @@ function cssId(id) {
 
 function renderSummary(run) {
   const T = totals(run);
+  const todo = aiTodo(run);
   const el = app.querySelector("#summary");
   el.innerHTML = `
     <p class="eyebrow">${run.mode === "eksamen" ? "Eksamensmodus" : "Øvingsmodus"} · ${fmtDuration(run.finishedAt - run.startedAt)}${run.timeout ? " · tiden gikk ut" : ""}</p>
@@ -426,11 +523,17 @@ function renderSummary(run) {
     <div class="score-big"><span>${fmtP(T.a)}</span> / ${fmtP(T.m)} poeng <em>(${pct(T.a, T.m)} %)</em></div>
     <div class="split">
       <div><b>Flervalg</b><br>${fmtP(T.fl)} / ${fmtP(T.flm)} p <span class="muted">· rettet automatisk</span></div>
-      <div><b>Langsvar</b><br>${fmtP(T.ls)} / ${fmtP(T.lsm)} p <span class="muted">· din egen vurdering</span></div>
+      <div><b>Langsvar</b><br>${fmtP(T.ls)} / ${fmtP(T.lsm)} p <span class="muted">· ${T.ai ? (T.ai === T.nls ? "AI-rettet" : `${T.ai} av ${T.nls} AI-rettet`) : "din egen vurdering"}</span></div>
     </div>
     ${
+      todo.length
+        ? `<div class="ai-all"><button class="btn ai" id="ai-all">Rett ${todo.length > 1 ? `alle ${todo.length} langsvar` : "langsvaret"} med AI</button>
+           <span class="muted small">Poeng per kriterium i poengmalen og tilbakemelding på feil. Krever API-nøkkel fra Anthropic.</span></div>`
+        : ""
+    }
+    ${
       T.unassessed
-        ? `<p class="notice">Du har ${T.unassessed} langsvarsoppgave${T.unassessed > 1 ? "r" : ""} igjen å rette. Huk av i poengmalen under hver oppgave. Resultatet lagres automatisk og brukes i studieradaren.</p>`
+        ? `<p class="notice">Du har ${T.unassessed} langsvarsoppgave${T.unassessed > 1 ? "r" : ""} igjen å rette. Huk av i poengmalen under hver oppgave, eller la AI rette. Resultatet lagres automatisk og brukes i studieradaren.</p>`
         : `<p class="notice ok">Alt er rettet og lagret. Se studieradaren på forsiden for hva du bør øve mer på.</p>`
     }`;
 }
@@ -462,6 +565,7 @@ function resultTaskHtml(t, run) {
   return `<article class="card task result">${head}
     <details><summary>Vis oppgaven</summary>${exam.sections[t._section].intro ? `<div class="prose section-intro">${md(exam.sections[t._section].intro)}</div>` : ""}<div class="prose">${md(t.prompt)}</div></details>
     <h4>Ditt svar</h4>${yours}
+    ${aiBoxHtml(t.id, { existing: r.ai, paper: a.paper && !a.text?.trim() })}
     <h4>Løsningsforslag</h4><div class="prose solution">${md(t.solution)}</div>
     ${manualLinks(t)}
     ${rubric}</article>`;
