@@ -63,7 +63,7 @@ function showStart(active, wanted) {
         <li><b>${nF.length}</b> flervalg (${sum(nF)} p)</li>
       </ul>
       <div class="prose small">
-        <p><strong>Langsvar:</strong> skriv i tekstfeltet eller på papir, slik som på eksamen. Etter levering ser du løsningsforslag og poengmal. Du kan rette deg selv, eller la AI rette svaret mot poengmalen og gi deg tilbakemelding (i øvingsmodus også underveis). Papirsvar kan rettes ved å legge ved et bilde.</p>
+        <p><strong>Langsvar:</strong> skriv i tekstfeltet eller på papir, slik som på eksamen. Etter levering ser du løsningsforslag og poengmal. Du kan rette deg selv, eller la Claude rette svaret gratis mot poengmalen og gi deg tilbakemelding (i øvingsmodus også underveis). Papirsvar rettes ved å legge ved et bilde i chatten.</p>
         <p><strong>Flervalg (flere svar):</strong> ett eller flere alternativ kan være riktige. Feil kryss gir minuspoeng, men aldri under 0 på oppgaven. Rettes automatisk.</p>
         <p>Formelsamling og tabeller åpner du med knappen <em>Formelark</em> øverst, som på Inspera.</p>
       </div>
@@ -179,6 +179,7 @@ function showTask(i) {
         examId,
         task: t,
         getAnswer: () => ta.value,
+        isPaper: () => paper.checked,
         onResult: (r) => {
           state.answers[t.id] = { ...(state.answers[t.id] || {}), text: ta.value };
           state.ai = state.ai || {};
@@ -440,6 +441,7 @@ function showResults(run) {
       examId,
       task: t,
       getAnswer: () => run.answers?.[id]?.text || "",
+      isPaper: () => !!run.answers?.[id]?.paper,
       onResult: (ai) => applyAi(id, ai),
       onPhotos: () => renderSummary(run),
     });
@@ -460,6 +462,7 @@ function showResults(run) {
     }
     renderSummary(run);
   };
+  document.addEventListener("ai-key-changed", () => renderSummary(run));
   app.querySelector("#summary").addEventListener("click", (e) => {
     if (e.target.id === "ai-all") gradeAll();
   });
@@ -526,14 +529,14 @@ function renderSummary(run) {
       <div><b>Langsvar</b><br>${fmtP(T.ls)} / ${fmtP(T.lsm)} p <span class="muted">· ${T.ai ? (T.ai === T.nls ? "AI-rettet" : `${T.ai} av ${T.nls} AI-rettet`) : "din egen vurdering"}</span></div>
     </div>
     ${
-      todo.length
-        ? `<div class="ai-all"><button class="btn ai" id="ai-all">Rett ${todo.length > 1 ? `alle ${todo.length} langsvar` : "langsvaret"} med AI</button>
-           <span class="muted small">Poeng per kriterium i poengmalen og tilbakemelding på feil. Krever API-nøkkel fra Anthropic.</span></div>`
+      todo.length && aiSettings.hasKey()
+        ? `<div class="ai-all"><button class="btn ai" id="ai-all">Rett ${todo.length > 1 ? `alle ${todo.length} langsvar` : "langsvaret"} automatisk</button>
+           <span class="muted small">Med API-nøkkelen din. Poeng per kriterium og tilbakemelding på feil.</span></div>`
         : ""
     }
     ${
       T.unassessed
-        ? `<p class="notice">Du har ${T.unassessed} langsvarsoppgave${T.unassessed > 1 ? "r" : ""} igjen å rette. Huk av i poengmalen under hver oppgave, eller la AI rette. Resultatet lagres automatisk og brukes i studieradaren.</p>`
+        ? `<p class="notice">Du har ${T.unassessed} langsvarsoppgave${T.unassessed > 1 ? "r" : ""} igjen å rette. Trykk «Rett med Claude (gratis)» under hver oppgave, eller huk av i poengmalen selv. Resultatet lagres automatisk og brukes i studieradaren.</p>`
         : `<p class="notice ok">Alt er rettet og lagret. Se studieradaren på forsiden for hva du bør øve mer på.</p>`
     }`;
 }

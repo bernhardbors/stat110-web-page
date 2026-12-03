@@ -360,3 +360,10 @@ table.num td.hl { background: #ffe9a8 !important; font-weight: 700; }
 .ai-dialog .btns { margin-top: 16px; }
 .ai-dialog .ai-forget { margin-left: auto; }
 .ai-field[hidden] { display: none; }
+.ai-box:not(.has-key) .key-only { display: none; }
+.ai-dialog.chat { max-width: 640px; }
+.ai-steps { padding-left: 1.3em; margin: 10px 0; display: grid; gap: 14px; }
+.ai-steps li { padding-left: 4px; }
+.ai-steps .btns { margin-top: 8px; }
+.ai-steps textarea { margin-top: 8px; font-size: 0.85rem; }
+.ai-dlg-status:empty { display: none; }

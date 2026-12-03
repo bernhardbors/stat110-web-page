@@ -1,7 +1,7 @@
 # STAT110 · Eksamensøving
 
 Øvingsside for STAT110 Grunnkurs i statistikk (UiB), eksamen 7. desember 2026.
-Prøveeksamener, tidligere eksamener og temasett med automatisk retting av flervalg (med minuspoeng som i Inspera), selvretting av langsvar etter poengmal eller AI-retting med Claude, formelark og tabeller, og en studieradar som viser hva du bør øve mer på.
+Prøveeksamener, tidligere eksamener og temasett med automatisk retting av flervalg (med minuspoeng som i Inspera), selvretting av langsvar etter poengmal eller gratis retting med Claude, formelark og tabeller, og en studieradar som viser hva du bør øve mer på.
 
 Statisk side uten byggesteg i nettleseren. Den publiseres med GitHub Pages fra `main`.
 
@@ -35,13 +35,13 @@ Temaer (`topics`) er definert i `data/topics.json` og brukes av studieradaren. H
 
 ## AI-retting av langsvar
 
-Langsvar kan rettes av Claude, i øvingsmodus underveis og på resultatsiden etter levering (én og én eller «Rett alle langsvar med AI»). Modellen får oppgaveteksten (med figurer), løsningsforslaget, poengmalen og svaret, og gir poeng per kriterium i poengmalen (halve poeng tillatt, følgefeil godtas), en kort oppsummering, en liste over feil og mangler og tips om hva du bør øve på. AI-poengene brukes i resultatet og studieradaren, og du kan overstyre dem ved å huke av i poengmalen selv.
+Langsvar kan rettes av Claude mot løsningsforslaget og poengmalen, i øvingsmodus underveis og på resultatsiden etter levering. Resultatet er poeng per kriterium (halve poeng tillatt, følgefeil godtas), en kort oppsummering, feil og mangler med hva som er riktig, og tips om hva du bør øve på. Poengene brukes i resultatet og studieradaren, og du kan overstyre dem ved å huke av i poengmalen selv.
 
-- Siden er statisk, så nettleseren kaller `api.anthropic.com` direkte med din egen API-nøkkel. Nøkkelen legges inn under «AI-innstillinger» og lagres bare i nettleserens localStorage, aldri i repoet.
-- Standardmodell er `claude-sonnet-5-5`. Opus, Haiku eller en egendefinert modell-ID kan velges i innstillingene.
-- Papirsvar: legg ved inntil 4 bilder av håndskrevet besvarelse. Bildene skaleres ned i nettleseren og lagres ikke.
-- Uten nøkkel: «Kopier retteprompt» kopierer en ferdig prompt med oppgave, løsningsforslag, poengmal og svar som kan limes inn i Claude.
-- Prompt og vurderingsformat ligger i `js/ai.js` (`SYSTEM` og verktøyet `registrer_vurdering`).
+**Gratis (standard): «Rett med Claude (gratis)».** Siden lager en retteprompt med oppgaven, løsningsforslaget, poengmalen og svaret. Du limer den inn i en ny chat på claude.ai (gratis konto holder) og limer svaret tilbake. Prompten ber Claude avslutte med en fast tekstblokk (`KRITERIUM n: poeng | begrunnelse`, `TOTAL`, `OPPSUMMERING`, `FEIL`, `TIPS`), som siden leser og viser som en vurdering. Papirsvar: legg ved bilder i chatten. Ingen nøkkel, ingen kostnad for noen.
+
+**Valgfritt: automatisk retting med egen API-nøkkel.** Under «Automatisk retting med API-nøkkel» kan hver bruker legge inn sin egen Anthropic-nøkkel. Da retter siden med ett klikk, kan rette alle langsvar på en gang og leser vedlagte bilder av papirsvar selv. Nettleseren kaller `api.anthropic.com` direkte. Nøkkelen lagres bare i brukerens localStorage, og hver bruker betaler for sin egen bruk (ca. 2 cent per oppgave med standardmodellen `claude-sonnet-5-5`).
+
+Prompt, svarformat og parser ligger i `js/ai.js` (`SYSTEM`, `chatPrompt`, `parseChatReply` og verktøyet `registrer_vurdering`).
 
 ## Manualen
 

@@ -193,12 +193,85 @@ ${answerText?.trim() ? answerText.trim() : "(tomt tekstfelt)"}
 ${nPhotos ? `\nStudenten har også levert ${nPhotos} bilde${nPhotos > 1 ? "r" : ""} av håndskrevet besvarelse (de siste bildene). De er en del av besvarelsen.\n` : ""}`;
 }
 
-// Prompt til å lime inn i Claude når man ikke har API-nøkkel.
-export function copyPrompt({ exam, task, answerText, nPhotos }) {
-  return `${SYSTEM.replace(/Registrer vurderingen med verktøyet[^\n]*/, "")}
-Svar slik: poeng per kriterium i poengmalen med kort begrunnelse, total poengsum av ${task.points}, en kort oppsummering, en liste over feil og mangler, og hva jeg bør øve mer på.
+// ---------- Gratis retting via claude.ai ----------
+// Prompten ber chatten avslutte med en fast tekstblokk (ikke JSON, så LaTeX-backslash ikke ødelegger noe).
+export const CHAT_URL = "https://claude.ai/new";
 
-${taskText({ exam, task, answerText, nPhotos, nFigures: 0 })}${nPhotos ? "\n(Jeg legger ved bildene av den håndskrevne besvarelsen.)" : ""}`;
+export function chatPrompt({ exam, task, answerText, paper }) {
+  const crit = task.rubric?.length
+    ? task.rubric.map((_, k) => `KRITERIUM ${k + 1}: <poeng> | <kort begrunnelse>`).join("\n") + "\n"
+    : "";
+  const text = taskText({ exam, task, answerText, nPhotos: 0, nFigures: 0 }).replace(
+    /!\[([^\]]*)\]\([^)]+\)/g,
+    (_, alt) => `[${alt || "Figur"}: vises i oppgaven, men er ikke lagt ved her]`
+  );
+  return `${SYSTEM.replace(/\nRegistrer vurderingen med verktøyet[^\n]*/, "")}
+
+Svarformat: Skriv først en kort gjennomgang av besvarelsen. Avslutt deretter svaret med blokken under, nøyaktig i dette formatet. Bruk én KRITERIUM-linje per kriterium i poengmalen, én FEIL-linje per feil eller mangel (ingen FEIL-linjer hvis besvarelsen er feilfri), og hold hver linje på én linje.
+
+\`\`\`vurdering
+${crit}TOTAL: <sum av poengene, maks ${task.points}>
+OPPSUMMERING: <2–4 setninger til studenten>
+FEIL: <feil eller mangel, og hva som er riktig>
+TIPS: <hva studenten bør øve mer på>
+\`\`\`
+
+${text}${paper ? "\nBesvarelsen er skrevet for hånd. Jeg legger ved bilder av den i denne meldingen.\n" : ""}`;
+}
+
+// Leser vurderingsblokken fra et innlimt chatsvar.
+export function parseChatReply(raw, task) {
+  const lines = String(raw || "").replace(/\r/g, "").split("\n");
+  const keyRe = /^\s*(?:[-*>]\s*)*\**\s*(KRITERIUM\s*(\d+)|TOTAL|OPPSUMMERING|FEIL|TIPS)\s*\**\s*[:.]\s*\**\s*(.*)$/i;
+  const num = (x) => parseFloat(String(x).replace(",", "."));
+  const inp = { analyse: "", kriterier: [], oppsummering: "", feil: [], tips: "" };
+  let total;
+  let cur = null; // {obj, field}
+  let firstKey = -1;
+  lines.forEach((line, i) => {
+    const m = line.match(keyRe);
+    if (m) {
+      if (firstKey < 0) firstKey = i;
+      const key = m[1].toUpperCase().replace(/\s+\d+$/, "").replace(/\s+/g, "");
+      const rest = m[3].replace(/\*+$/, "").trim();
+      if (key.startsWith("KRITERIUM")) {
+        const k = rest.match(/^([\d]+(?:[.,]\d+)?)\s*(?:p\b|poeng)?\s*(?:(?:av|\/)\s*[\d.,]+\s*(?:p\b|poeng)?)?\s*[|:–—-]?\s*([\s\S]*)$/i);
+        const obj = { nr: +m[2], poeng: k ? num(k[1]) : 0, kommentar: k ? k[2].trim() : rest };
+        inp.kriterier.push(obj);
+        cur = { obj, field: "kommentar" };
+      } else if (key === "TOTAL") {
+        const t = rest.match(/[\d]+(?:[.,]\d+)?/);
+        if (t) total = num(t[0]);
+        cur = null;
+      } else if (key === "OPPSUMMERING") {
+        inp.oppsummering = rest;
+        cur = { obj: inp, field: "oppsummering" };
+      } else if (key === "TIPS") {
+        inp.tips = rest;
+        cur = { obj: inp, field: "tips" };
+      } else if (key === "FEIL") {
+        if (rest && !/^(ingen|-|–)\.?$/i.test(rest)) {
+          const obj = { v: rest };
+          inp.feil.push(obj);
+          cur = { obj, field: "v" };
+        } else cur = null;
+      }
+    } else if (cur && line.trim() && !/^\s*```/.test(line)) {
+      cur.obj[cur.field] = (cur.obj[cur.field] + " " + line.trim()).trim();
+    } else if (/^\s*```/.test(line)) {
+      cur = null;
+    }
+  });
+  if (firstKey < 0 || (!inp.kriterier.length && total === undefined))
+    throw new AiError("Fant ikke vurderingen i teksten. Lim inn hele svaret fra Claude, også blokken som starter med «KRITERIUM 1» eller «TOTAL».");
+  inp.analyse = lines.slice(0, firstKey).filter((l) => !/^\s*```/.test(l)).join("\n").trim();
+  inp.feil = inp.feil.map((f) => f.v);
+  inp.poeng = total;
+  return inp;
+}
+
+export function resultFromChat(raw, task, answerText) {
+  return normalize(parseChatReply(raw, task), task, { model: "Claude.ai (limt inn)", answerText, nPhotos: 0 });
 }
 
 // ---------- API-kall ----------
@@ -264,7 +337,7 @@ function normalize(inp, task, meta) {
   const half = (x) => Math.round(Math.max(0, Number(x) || 0) * 2) / 2;
   let items = [];
   let score;
-  if (task.rubric?.length) {
+  if (task.rubric?.length && (inp.kriterier || []).length) {
     items = task.rubric.map(([max, text], k) => {
       const it = (inp.kriterier || []).find((x) => +x.nr === k + 1) || (inp.kriterier || [])[k] || {};
       return { max, text, p: Math.min(max, half(it.poeng)), comment: String(it.kommentar || "") };
@@ -317,21 +390,34 @@ export function aiResultHtml(r, { showApply = false } = {}) {
 }
 
 export function aiBoxHtml(taskId, { existing = null, showApply = false, paper = false } = {}) {
-  return `<div class="ai-box" data-task="${esc(taskId)}">
+  const k = aiSettings.hasKey();
+  return `<div class="ai-box ${k ? "has-key" : ""}" data-task="${esc(taskId)}">
     <div class="ai-controls">
-      <button class="btn ai ai-grade">${existing ? "Rett på nytt med AI" : "Rett med AI"}</button>
-      <label class="btn small ai-photo" title="Ta bilde av papirsvaret ditt eller last opp et bilde">Legg ved bilde av papirsvar<input type="file" accept="image/*" multiple hidden></label>
+      <button class="btn ai ai-chat" title="Kopier en retteprompt, lim den inn i claude.ai og lim svaret tilbake her">Rett med Claude (gratis)</button>
+      <button class="btn ai-grade key-only" title="Rett automatisk med din egen API-nøkkel">Rett automatisk</button>
+      <label class="btn small ai-photo key-only" title="Bilder av papirsvaret sendes med den automatiske rettingen">Legg ved bilde av papirsvar<input type="file" accept="image/*" multiple hidden></label>
       <span class="ai-files muted small"></span>
-      <span class="ai-links"><button class="link ai-copy" title="Kopier en ferdig retteprompt som du kan lime inn i Claude">Kopier retteprompt</button> · <button class="link ai-settings">AI-innstillinger</button></span>
+      <span class="ai-links"><button class="link ai-settings">${k ? "API-innstillinger" : "Automatisk retting med API-nøkkel"}</button></span>
     </div>
-    ${paper ? `<p class="muted small ai-paper-hint">Du løste denne på papir. Legg ved et bilde av svaret ditt for å få det rettet.</p>` : ""}
+    ${paper ? `<p class="muted small ai-paper-hint">Du løste denne på papir. Ta bilde av svaret ditt og legg det ved i chatten med Claude.</p>` : ""}
     <div class="ai-status" role="status"></div>
     <div class="ai-out">${aiResultHtml(existing, { showApply })}</div>
   </div>`;
 }
 
+// Oppdaterer alle AI-bokser etter at nøkkelen er lagt inn eller slettet.
+function refreshBoxes() {
+  const k = aiSettings.hasKey();
+  document.querySelectorAll(".ai-box").forEach((b) => {
+    b.classList.toggle("has-key", k);
+    const l = b.querySelector(".ai-settings");
+    if (l) l.textContent = k ? "API-innstillinger" : "Automatisk retting med API-nøkkel";
+  });
+  document.dispatchEvent(new CustomEvent("ai-key-changed"));
+}
+
 // Kobler opp knappene i en .ai-box.
-// ctx: { exam, examId, task, getAnswer: () => text, onResult(result, box) }
+// ctx: { exam, examId, task, getAnswer: () => text, isPaper?: () => bool, onResult(result, box), onPhotos?() }
 export function wireAiBox(box, ctx) {
   const { exam, examId, task } = ctx;
   const key = `${examId}:${task.id}`;
@@ -339,6 +425,13 @@ export function wireAiBox(box, ctx) {
   const status = box.querySelector(".ai-status");
   const out = box.querySelector(".ai-out");
   const btn = box.querySelector(".ai-grade");
+
+  const show = (r) => {
+    status.innerHTML = "";
+    out.innerHTML = aiResultHtml(r);
+    typeset(out);
+    ctx.onResult?.(r, box);
+  };
 
   const showFiles = () => {
     const list = photos.get(key) || [];
@@ -371,15 +464,15 @@ export function wireAiBox(box, ctx) {
 
   box.querySelector(".ai-settings").onclick = () => openSettings();
 
-  box.querySelector(".ai-copy").onclick = async (e) => {
-    const text = copyPrompt({ exam, task, answerText: ctx.getAnswer(), nPhotos: (photos.get(key) || []).length });
-    try {
-      await navigator.clipboard.writeText(text);
-      e.target.textContent = "Kopiert ✓";
-    } catch {
-      showCopyFallback(text);
+  box.querySelector(".ai-chat").onclick = () => {
+    const answerText = ctx.getAnswer();
+    const paper = !!ctx.isPaper?.();
+    if (!answerText.trim() && !paper) {
+      status.innerHTML = `<p class="ai-err">Det er ikke noe svar å rette ennå. Skriv svaret ditt, eller huk av for at du har løst den på papir.</p>`;
+      return;
     }
-    setTimeout(() => (e.target.textContent = "Kopier retteprompt"), 2500);
+    status.innerHTML = "";
+    openChatDialog({ exam, task, answerText, paper, onDone: show });
   };
 
   const run = async () => {
@@ -396,14 +489,9 @@ export function wireAiBox(box, ctx) {
     btn.disabled = true;
     status.innerHTML = `<p class="ai-wait"><span class="spinner"></span>Retter … dette tar vanligvis 10–40 sekunder.</p>`;
     try {
-      const r = await gradeTask({ exam, task, answerText, photos: ph });
-      status.innerHTML = "";
-      btn.textContent = "Rett på nytt med AI";
-      out.innerHTML = aiResultHtml(r);
-      typeset(out);
-      ctx.onResult?.(r, box);
+      show(await gradeTask({ exam, task, answerText, photos: ph }));
     } catch (err) {
-      status.innerHTML = `<p class="ai-err">${esc(err.message)}${err.code === "nokey" ? ` <button class="link ai-fix">Åpne AI-innstillinger</button>` : ""}</p>`;
+      status.innerHTML = `<p class="ai-err">${esc(err.message)}${err.code === "nokey" ? ` <button class="link ai-fix">Åpne API-innstillinger</button>` : ""}</p>`;
       status.querySelector(".ai-fix")?.addEventListener("click", () => openSettings(run));
     } finally {
       btn.disabled = false;
@@ -413,16 +501,55 @@ export function wireAiBox(box, ctx) {
   return { run };
 }
 
-function showCopyFallback(text) {
+// ---------- Dialog: kopier prompt → claude.ai → lim inn svar ----------
+function openChatDialog({ exam, task, answerText, paper, onDone }) {
+  const prompt = chatPrompt({ exam, task, answerText, paper });
   const d = document.createElement("dialog");
-  d.className = "ai-dialog";
-  d.innerHTML = `<h3>Kopier retteprompten</h3><p class="muted small">Merk alt i feltet (Ctrl/Cmd+A) og kopier.</p>
-    <textarea rows="16" readonly>${esc(text)}</textarea><div class="btns"><button class="btn primary">Lukk</button></div>`;
+  d.className = "ai-dialog chat";
+  d.innerHTML = `
+    <h3>Rett ${esc(task.label || task.id)} gratis med Claude</h3>
+    <ol class="ai-steps">
+      <li><b>Kopier retteprompten.</b> Den inneholder oppgaven, løsningsforslaget, poengmalen og svaret ditt.
+        <div class="btns"><button class="btn primary ai-copy">Kopier retteprompt</button><span class="ai-copied muted small"></span></div>
+        <textarea class="ai-prompt" rows="6" readonly hidden>${esc(prompt)}</textarea></li>
+      <li><b>Lim den inn i en ny chat på <a href="${CHAT_URL}" target="_blank" rel="noopener">claude.ai ↗</a></b> og send. En gratis konto holder.${
+        paper ? " <b>Legg ved bildene av papirsvaret ditt i samme melding.</b>" : ""
+      }</li>
+      <li><b>Kopier hele svaret fra Claude og lim det inn her.</b> Bruk kopier-knappen under svaret i chatten.
+        <textarea class="ai-reply" rows="7" placeholder="Lim inn svaret fra Claude her …"></textarea></li>
+    </ol>
+    <div class="ai-dlg-status" role="status"></div>
+    <div class="btns">
+      <button class="btn primary ai-read">Hent poengene</button>
+      <button class="btn ai-cancel">Avbryt</button>
+    </div>`;
   document.body.appendChild(d);
-  d.querySelector("button").onclick = () => d.close();
+  const copied = d.querySelector(".ai-copied");
+  d.querySelector(".ai-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      copied.textContent = "Kopiert ✓ Lim den inn i claude.ai.";
+    } catch {
+      const ta = d.querySelector(".ai-prompt");
+      ta.hidden = false;
+      ta.focus();
+      ta.select();
+      copied.textContent = "Kopier teksten i feltet (Ctrl/Cmd+C).";
+    }
+  };
+  d.querySelector(".ai-cancel").onclick = () => d.close();
+  d.querySelector(".ai-read").onclick = () => {
+    const st = d.querySelector(".ai-dlg-status");
+    try {
+      const r = resultFromChat(d.querySelector(".ai-reply").value, task, answerText);
+      d.close();
+      onDone(r);
+    } catch (err) {
+      st.innerHTML = `<p class="ai-err">${esc(err.message)}</p>`;
+    }
+  };
   d.addEventListener("close", () => d.remove());
   d.showModal();
-  d.querySelector("textarea").select();
 }
 
 // ---------- Innstillingsdialog ----------
@@ -432,9 +559,9 @@ export function openSettings(then) {
   const d = document.createElement("dialog");
   d.className = "ai-dialog";
   d.innerHTML = `<form method="dialog">
-    <h3>AI-retting av langsvar</h3>
-    <p>Langsvarene rettes av Claude mot løsningsforslaget og poengmalen. Du får poeng per kriterium og tilbakemelding på hva som er feil.</p>
-    <p class="small muted">Siden er statisk og har ingen server, så du trenger din egen API-nøkkel fra Anthropic. Lag en på <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (krever kreditt på kontoen, betales per bruk). Nøkkelen lagres bare i denne nettleseren og sendes bare direkte til api.anthropic.com. Bruk ikke dette på en delt datamaskin.</p>
+    <h3>Automatisk retting med API-nøkkel</h3>
+    <p>«Rett med Claude (gratis)» fungerer uten nøkkel. Har du en API-nøkkel fra Anthropic, kan siden i stedet rette automatisk med ett klikk, rette alle langsvar på en gang og lese bilder av papirsvar selv.</p>
+    <p class="small muted">Siden har ingen server, så hver bruker legger inn sin egen nøkkel og betaler for sin egen bruk (ca. 2 cent per oppgave med Sonnet). Lag en på <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (krever kreditt på kontoen, betales per bruk). Nøkkelen lagres bare i denne nettleseren og sendes bare direkte til api.anthropic.com. Bruk ikke dette på en delt datamaskin.</p>
     <label class="ai-field">API-nøkkel
       <input type="password" name="key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="${esc(aiSettings.key())}">
     </label>
@@ -445,7 +572,6 @@ export function openSettings(then) {
     <label class="ai-field ai-custom" ${known ? "hidden" : ""}>Modell-ID
       <input name="custom" spellcheck="false" value="${known ? "" : esc(cur)}" placeholder="f.eks. claude-sonnet-5-5">
     </label>
-    <p class="small muted">Har du ikke nøkkel? Bruk «Kopier retteprompt» og lim den inn i Claude i stedet. Da må du føre poengene inn selv.</p>
     <div class="btns">
       <button class="btn primary" value="save">Lagre${then ? " og rett" : ""}</button>
       <button class="btn" value="cancel" formnovalidate>Avbryt</button>
@@ -456,6 +582,7 @@ export function openSettings(then) {
   sel.onchange = () => (d.querySelector(".ai-custom").hidden = sel.value !== "__custom");
   d.querySelector(".ai-forget")?.addEventListener("click", () => {
     aiSettings.forget();
+    refreshBoxes();
     d.querySelector('[name="key"]').value = "";
     d.querySelector(".ai-forget").textContent = "Nøkkelen er slettet";
   });
@@ -464,6 +591,7 @@ export function openSettings(then) {
       const key = d.querySelector('[name="key"]').value;
       const model = sel.value === "__custom" ? d.querySelector('[name="custom"]').value || MODELS[0].id : sel.value;
       aiSettings.save(key, model);
+      refreshBoxes();
       if (then && aiSettings.hasKey()) then();
     }
     d.remove();
