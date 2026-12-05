@@ -68,6 +68,53 @@
   ]
  },
  {
+  "id": "prove4",
+  "title": "Prøveeksamen 4",
+  "short": "Prøve 4",
+  "kind": "prove",
+  "order": 4,
+  "blurb": "Overvåkningsprogrammet (KI for p transformert til intervall for S(6)), diskret simultanfordeling i tabell, p-verdi og fire flervalg.",
+  "featured": "",
+  "totalPoints": 59,
+  "duration_min": 240,
+  "nTasks": 11,
+  "topics": [
+   "sannsynlighet",
+   "poisson-eksp",
+   "andel",
+   "diskrete",
+   "simultan",
+   "kovarians",
+   "betinget",
+   "ki-test",
+   "beskrivende",
+   "normal"
+  ]
+ },
+ {
+  "id": "prove5",
+  "title": "Prøveeksamen 5",
+  "short": "Prøve 5",
+  "kind": "prove",
+  "order": 5,
+  "blurb": "Hemmelig fusjon med to grupper (løse for N, KI for p), t-intervall og t-test på rådata, uavhengig vs. disjunkt og fire flervalg.",
+  "featured": "",
+  "totalPoints": 59,
+  "duration_min": 240,
+  "nTasks": 11,
+  "topics": [
+   "sannsynlighet",
+   "diskrete",
+   "poisson-eksp",
+   "andel",
+   "beskrivende",
+   "ki-test",
+   "kovarians",
+   "normal",
+   "mle"
+  ]
+ },
+ {
   "id": "v26",
   "title": "Eksamen vår 2026",
   "short": "V26",
@@ -255,12 +302,12 @@
   "short": "Konfidensintervall og hypotesetest for µ",
   "kind": "temasett",
   "order": 10,
-  "blurb": "16 oppgaver fra 10 eksamenssett.",
+  "blurb": "20 oppgaver fra 12 eksamenssett.",
   "featured": "",
   "topic": "ki-test",
-  "totalPoints": 119,
+  "totalPoints": 139,
   "duration_min": 240,
-  "nTasks": 16,
+  "nTasks": 20,
   "topics": [
    "ki-test"
   ]
@@ -271,12 +318,12 @@
   "short": "Diskret simultanfordeling (tabell)",
   "kind": "temasett",
   "order": 11,
-  "blurb": "10 oppgaver fra 7 eksamenssett.",
+  "blurb": "12 oppgaver fra 8 eksamenssett.",
   "featured": "",
   "topic": "simultan",
-  "totalPoints": 66,
+  "totalPoints": 76,
   "duration_min": 240,
-  "nTasks": 10,
+  "nTasks": 12,
   "topics": [
    "simultan"
   ]
@@ -287,12 +334,12 @@
   "short": "MLE og estimatoregenskaper",
   "kind": "temasett",
   "order": 12,
-  "blurb": "10 oppgaver fra 7 eksamenssett.",
+  "blurb": "11 oppgaver fra 8 eksamenssett.",
   "featured": "",
   "topic": "mle",
-  "totalPoints": 93,
+  "totalPoints": 99,
   "duration_min": 240,
-  "nTasks": 10,
+  "nTasks": 11,
   "topics": [
    "mle"
   ]
@@ -303,12 +350,12 @@
   "short": "Poisson, Poissonprosess og eksponential",
   "kind": "temasett",
   "order": 13,
-  "blurb": "14 oppgaver fra 9 eksamenssett.",
+  "blurb": "18 oppgaver fra 11 eksamenssett.",
   "featured": "",
   "topic": "poisson-eksp",
-  "totalPoints": 86,
+  "totalPoints": 108,
   "duration_min": 240,
-  "nTasks": 14,
+  "nTasks": 18,
   "topics": [
    "poisson-eksp"
   ]
@@ -319,12 +366,12 @@
   "short": "Sannsynlighet, uavhengighet og kombinatorikk",
   "kind": "temasett",
   "order": 14,
-  "blurb": "19 oppgaver fra 10 eksamenssett.",
+  "blurb": "24 oppgaver fra 12 eksamenssett.",
   "featured": "",
   "topic": "sannsynlighet",
-  "totalPoints": 114,
+  "totalPoints": 140,
   "duration_min": 240,
-  "nTasks": 19,
+  "nTasks": 24,
   "topics": [
    "sannsynlighet"
   ]
@@ -335,12 +382,12 @@
   "short": "Kovarians, korrelasjon og lineærkombinasjoner",
   "kind": "temasett",
   "order": 15,
-  "blurb": "10 oppgaver fra 9 eksamenssett.",
+  "blurb": "14 oppgaver fra 11 eksamenssett.",
   "featured": "",
   "topic": "kovarians",
-  "totalPoints": 63,
+  "totalPoints": 84,
   "duration_min": 240,
-  "nTasks": 10,
+  "nTasks": 14,
   "topics": [
    "kovarians"
   ]
@@ -367,12 +414,12 @@
   "short": "Binomisk, geometrisk og hypergeometrisk",
   "kind": "temasett",
   "order": 17,
-  "blurb": "13 oppgaver fra 7 eksamenssett.",
+  "blurb": "16 oppgaver fra 9 eksamenssett.",
   "featured": "",
   "topic": "diskrete",
-  "totalPoints": 75,
+  "totalPoints": 91,
   "duration_min": 240,
-  "nTasks": 13,
+  "nTasks": 16,
   "topics": [
    "diskrete"
   ]
@@ -383,12 +430,12 @@
   "short": "Beskrivende statistikk og plott",
   "kind": "temasett",
   "order": 18,
-  "blurb": "8 oppgaver fra 4 eksamenssett.",
+  "blurb": "10 oppgaver fra 6 eksamenssett.",
   "featured": "",
   "topic": "beskrivende",
-  "totalPoints": 52,
+  "totalPoints": 63,
   "duration_min": 240,
-  "nTasks": 8,
+  "nTasks": 10,
   "topics": [
    "beskrivende"
   ]
@@ -399,12 +446,12 @@
   "short": "Andel p: intervall og test",
   "kind": "temasett",
   "order": 19,
-  "blurb": "6 oppgaver fra 6 eksamenssett.",
+  "blurb": "8 oppgaver fra 8 eksamenssett.",
   "featured": "",
   "topic": "andel",
-  "totalPoints": 38,
+  "totalPoints": 48,
   "duration_min": 240,
-  "nTasks": 6,
+  "nTasks": 8,
   "topics": [
    "andel"
   ]
@@ -415,12 +462,12 @@
   "short": "Normalfordeling, maks og min",
   "kind": "temasett",
   "order": 20,
-  "blurb": "4 oppgaver fra 4 eksamenssett.",
+  "blurb": "6 oppgaver fra 6 eksamenssett.",
   "featured": "",
   "topic": "normal",
-  "totalPoints": 22,
+  "totalPoints": 34,
   "duration_min": 240,
-  "nTasks": 4,
+  "nTasks": 6,
   "topics": [
    "normal"
   ]
@@ -447,12 +494,12 @@
   "short": "Betinget forventning og total varians",
   "kind": "temasett",
   "order": 22,
-  "blurb": "5 oppgaver fra 4 eksamenssett.",
+  "blurb": "7 oppgaver fra 5 eksamenssett.",
   "featured": "",
   "topic": "betinget",
-  "totalPoints": 30,
+  "totalPoints": 41,
   "duration_min": 240,
-  "nTasks": 5,
+  "nTasks": 7,
   "topics": [
    "betinget"
   ]

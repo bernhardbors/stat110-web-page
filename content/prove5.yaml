@@ -1,0 +1,258 @@
+id: prove5
+title: Prøveeksamen 5
+short: Prøve 5
+kind: prove
+order: 5
+blurb: 'Hemmelig fusjon med to grupper (løse for N, KI for p), t-intervall og t-test på rådata, uavhengig vs. disjunkt og fire flervalg.'
+duration_min: 240
+note: |
+  Nylaget prøveeksamen med samme oppbygging som V26: ca. 60 % langsvar og 40 % flervalg. **Oppgave 1** er en variant av lekkasjemodellen fra hintet, med to grupper, binomisk/Poisson-tilnærming og et KI for $p$ som transformeres til et intervall for $N$. **Oppgave 2** er en klassisk KI- og t-test-oppgave med rådata. Alle data er oppdiktet.
+
+sections:
+  - title: Fusjonsplanene
+    intro: |
+      Et børsnotert selskap planlegger i hemmelighet en fusjon. Planene er kjent for to grupper:
+      - **Ledergruppen:** $N_1=20$ personer. Hver lekker uavhengig med sannsynlighet $p_1=5\cdot10^{-4}$ per måned.
+      - **Prosjektgruppen:** $N_2=80$ personer. Hver lekker uavhengig med sannsynlighet $p_2=2\cdot10^{-3}$ per måned.
+
+      Alle personer og måneder antas uavhengige. La $S(t)$ være sannsynligheten for at planene ikke har lekket etter $t$ måneder.
+    tasks:
+      - id: 1a
+        type: langsvar
+        points: 5
+        topics: [sannsynlighet]
+        prompt: |
+          Vis at $S(t)=(1-p_1)^{N_1t}(1-p_2)^{N_2t}\approx e^{-(N_1p_1+N_2p_2)t}$.
+
+          Regn ut $S(6)$. Hvor stor andel av «lekkasjeraten» står prosjektgruppen for? Hva ville $S(6)$ vært om bare ledergruppen kjente til planene?
+        solution: |
+          Planene holder i $t$ måneder hvis ingen av de $N_1t$ person-månedene i ledergruppen og ingen av de $N_2t$ person-månedene i prosjektgruppen gir lekkasje. Ved uavhengighet multipliserer vi:
+          $$S(t)=(1-p_1)^{N_1t}(1-p_2)^{N_2t}\approx e^{-N_1p_1t}e^{-N_2p_2t}=e^{-(N_1p_1+N_2p_2)t},$$
+          der vi har brukt $1-p\approx e^{-p}$ for liten $p$.
+
+          $N_1p_1=0.01$ og $N_2p_2=0.16$, så $\lambda=0.17$ per måned og
+          $$S(6)\approx e^{-0.17\cdot6}=e^{-1.02}\approx0.36.$$
+          Prosjektgruppen står for $0.16/0.17\approx94\,\%$ av raten. Med bare ledergruppen ville $S(6)\approx e^{-0.06}\approx0.94$.
+        rubric:
+          - [2, 'Begrunner produktet med uavhengighet og bruker $1-p\approx e^{-p}$']
+          - [2, '$\lambda=0.17$ og $S(6)\approx0.36$']
+          - [1, 'Prosjektgruppen ca. 94 %, og $S(6)\approx0.94$ med bare ledergruppen']
+
+      - id: 1b
+        type: langsvar
+        points: 5
+        topics: [diskrete, poisson-eksp]
+        prompt: |
+          La $X$ være antall lekkasjer fra prosjektgruppen i løpet av 6 måneder.
+
+          **i)** Argumenter for at $X\sim\text{Bin}(480,\ 0.002)$, og at $X$ er tilnærmet Poissonfordelt. Finn $P(X\ge2)$.
+          **ii)** Selskapet vil krympe prosjektgruppen slik at sannsynligheten for at planene holder i 6 måneder blir minst 0.75. Ledergruppen er uendret. Hvor mange kan prosjektgruppen høyst bestå av?
+        solution: |
+          **i)** Det er $80\cdot6=480$ uavhengige person-måneder, hver med lekkasje med sannsynlighet $0.002$, så $X\sim\text{Bin}(480,\ 0.002)$. Når $n$ er stor og $p$ liten, er binomisk tilnærmet Poisson med $\mu=np=0.96$:
+          $$P(X\ge2)=1-e^{-0.96}(1+0.96)\approx1-0.383\cdot1.96\approx0.25.$$
+          (Eksakt binomisk gir også $0.250$.)
+
+          **ii)** Vi trenger $e^{-(0.01+0.002N_2)\cdot6}\ge0.75$:
+          $$0.01+0.002N_2\le\frac{-\ln0.75}{6}=0.0479\quad\Rightarrow\quad N_2\le\frac{0.0379}{0.002}\approx18.97.$$
+          **Høyst 18 personer** i prosjektgruppen.
+        rubric:
+          - [1, 'Begrunner $\text{Bin}(480,\ 0.002)$']
+          - [1, 'Poisson-tilnærming med $\mu=0.96$, begrunnet med stor $n$ og liten $p$']
+          - [1, '$P(X\ge2)\approx0.25$']
+          - [2, 'ii) Riktig ulikhet og $N_2\le18$']
+
+      - id: 1c
+        type: langsvar
+        points: 5
+        topics: [andel]
+        prompt: |
+          Tallet $p_2=2\cdot10^{-3}$ er usikkert. Fra tidligere fusjonsprosjekter har man data for $n=15\,000$ person-måneder i prosjektgrupper, med $x=42$ lekkasjer.
+
+          Finn $\hat p_2$ og et tilnærmet 95 % konfidensintervall for $p_2$. Er $p_2=2\cdot10^{-3}$ forenlig med dataene? Bruk intervallet til å lage et intervall for den største prosjektgruppen som tillates i 1b ii).
+        solution: |
+          $\hat p_2=42/15\,000=0.0028$ og
+          $$SE=\sqrt{\frac{0.0028\cdot0.9972}{15\,000}}\approx4.31\cdot10^{-4}.$$
+          KI: $0.0028\pm1.96\cdot4.31\cdot10^{-4}=[0.00195,\ 0.00365]$. ($n\hat p=42\ge10$, så normaltilnærmingen er grei.)
+
+          $0.002$ ligger (så vidt) inne i intervallet, så verdien er forenlig med dataene. Punktestimatet tyder likevel på at $p_2$ kan være høyere.
+
+          **Intervall for maks $N_2$:** Fra 1b ii) er grensen $N_2^{\max}=0.0379/p_2$, som er avtagende i $p_2$. Endepunktene bytter derfor plass:
+          $$\left[\frac{0.0379}{0.00365},\ \frac{0.0379}{0.00195}\right]\approx[10.4,\ 19.4].$$
+          Den tillatte gruppestørrelsen ligger altså et sted mellom ca. 10 og 19 personer. Vil selskapet være på den sikre siden, bør gruppen ha høyst 10 personer.
+        rubric:
+          - [2, '$\hat p_2=0.0028$ og KI ca. $[0.00195,\ 0.00365]$']
+          - [1, '$0.002$ ligger i intervallet, altså forenlig']
+          - [2, 'Intervall for maks $N_2$ ca. $[10.4,\ 19.4]$ med byttede endepunkter']
+
+  - title: Batteritid
+    intro: |
+      En mobilprodusent oppgir at forventet batteritid ved en standard brukstest er 20 timer. En forbrukerorganisasjon tester $n=12$ tilfeldig valgte telefoner og måler batteritiden (timer):
+
+      18.6, 20.4, 17.9, 20.6, 19.2, 21.2, 17.4, 19.5, 18.8, 20.1, 17.2, 19.7
+
+      Du kan bruke at $\sum x_i=230.6$ og $\sum x_i^2=4449.36$. Anta at batteritidene er uavhengige og normalfordelte med forventning $\mu$ og ukjent standardavvik $\sigma$.
+    tasks:
+      - id: 2a
+        type: langsvar
+        points: 5
+        topics: [beskrivende, ki-test]
+        prompt: |
+          Regn ut gjennomsnittet $\bar x$, standardavviket $s$ og medianen. Forklar hvorfor normalitetsantakelsen er viktig i denne oppgaven, og hvordan du kan sjekke den.
+        solution: |
+          $\bar x=230.6/12\approx19.22$.
+          $$s^2=\frac{\sum x_i^2-(\sum x_i)^2/n}{n-1}=\frac{4449.36-230.6^2/12}{11}=\frac{4449.36-4431.36}{11}=\frac{18.00}{11}\approx1.636,$$
+          så $s\approx1.28$.
+
+          Sortert: 17.2, 17.4, 17.9, 18.6, 18.8, **19.2, 19.5**, 19.7, 20.1, 20.4, 20.6, 21.2. Medianen er $(19.2+19.5)/2=19.35$.
+
+          **Normalitet:** Med bare $n=12$ kan vi ikke lene oss på sentralgrenseteoremet. t-fordelingen for $T=(\bar X-\mu)/(S/\sqrt n)$ er eksakt bare når dataene er normalfordelte. Vi kan sjekke med et normalplott (punktene bør ligge omtrent på en rett linje) eller et histogram/boksplott (omtrent symmetrisk, ingen uteliggere). Her er gjennomsnitt og median nesten like, som tyder på omtrent symmetriske data.
+        rubric:
+          - [1, '$\bar x\approx19.22$']
+          - [2, '$s\approx1.28$ med riktig formel']
+          - [1, 'Median $19.35$']
+          - [1, 'Normalitet viktig ved liten $n$, sjekkes med normalplott']
+
+      - id: 2b
+        type: langsvar
+        points: 5
+        topics: [ki-test]
+        prompt: |
+          Finn et 95 % konfidensintervall for $\mu$. Tolk intervallet. Ligger 20 timer i intervallet, og hva betyr det?
+        solution: |
+          Med $t_{0.025,\,11}=2.201$ og $s/\sqrt n=1.28/\sqrt{12}\approx0.369$:
+          $$\bar x\pm t_{0.025,11}\frac{s}{\sqrt n}=19.22\pm2.201\cdot0.369=19.22\pm0.81=[18.40,\ 20.03].$$
+          **Tolkning:** Metoden gir intervaller som inneholder den sanne $\mu$ i 95 % av tilfellene ved gjentatte utvalg. Vi er «95 % sikre» på at forventet batteritid ligger mellom 18.4 og 20.0 timer.
+
+          20 ligger (så vidt) inne i intervallet. En *tosidig* test av $H_0:\mu=20$ på 5 %-nivå ville derfor ikke forkastet $H_0$.
+        rubric:
+          - [1, 'Bruker $t_{0.025,11}=2.201$ (ikke $z$)']
+          - [2, 'KI ca. $[18.40,\ 20.03]$']
+          - [1, 'Korrekt tolkning (om metoden, ikke om $\mu$ som tilfeldig)']
+          - [1, '20 i intervallet: tosidig test forkaster ikke']
+
+      - id: 2c
+        type: langsvar
+        points: 5
+        topics: [ki-test]
+        prompt: |
+          Forbrukerorganisasjonen mistenker at produsenten overdriver. Test $H_0:\mu=20$ mot $H_1:\mu<20$ på 5 % signifikansnivå. Angi hva du kan si om p-verdien ut fra t-tabellen.
+
+          Forklar hvorfor konklusjonen kan bli en annen enn i 2b, selv om begge bruker 5 %.
+        solution: |
+          $$T=\frac{\bar x-20}{s/\sqrt n}=\frac{19.22-20}{0.369}\approx-2.12.$$
+          Vi forkaster $H_0$ når $T\le-t_{0.05,11}=-1.796$. Siden $-2.12<-1.796$, **forkaster vi $H_0$**. Dataene tyder på at forventet batteritid er under 20 timer.
+
+          **p-verdi:** $t_{0.05,11}=1.796<2.12<2.201=t_{0.025,11}$, så $0.025<p<0.05$ (eksakt ca. 0.029).
+
+          **Hvorfor forskjellig fra 2b:** Det tosidige 95 % intervallet svarer til en *tosidig* test der $\alpha=0.05$ deles på begge haler (forkast når $|T|>2.201$). Den ensidige testen legger hele $\alpha$ i nedre hale og har derfor lavere terskel (1.796). Den ensidige testen svarer til et ensidig 95 % intervall (en øvre grense $\bar x+1.796\cdot0.369\approx19.88<20$), eller et tosidig 90 % intervall.
+        rubric:
+          - [2, '$T\approx-2.12$']
+          - [1, 'Forkaster $H_0$ (sammenlikner med $-1.796$) og $0.025<p<0.05$']
+          - [2, 'Forklarer ensidig mot tosidig: hele $\alpha$ i én hale']
+
+  - title: Uavhengighet
+    tasks:
+      - id: '3'
+        label: '3'
+        type: langsvar
+        points: 5
+        topics: [sannsynlighet, kovarians]
+        prompt: |
+          Forklar forskjellen på at to hendelser er *disjunkte* og at de er *uavhengige*. Kan to hendelser med positiv sannsynlighet være både disjunkte og uavhengige?
+
+          Gi også et eksempel på to tilfeldige variabler som er ukorrelerte, men ikke uavhengige, og vis at kovariansen er 0.
+        solution: |
+          - **Disjunkte:** $A\cap B=\emptyset$, så $P(A\cap B)=0$. De kan ikke inntreffe samtidig.
+          - **Uavhengige:** $P(A\cap B)=P(A)P(B)$. At den ene inntreffer, endrer ikke sannsynligheten for den andre.
+          - **Ikke begge:** Hvis $P(A),P(B)>0$, er $P(A)P(B)>0=P(A\cap B)$. Disjunkte hendelser er altså sterkt *avhengige*: inntreffer $A$, vet vi at $B$ ikke har inntruffet.
+
+          **Eksempel:** $X$ uniform på $\{-1,0,1\}$ og $Y=X^2$. Da er $E(X)=0$ og $E(XY)=E(X^3)=0$, så $\text{Cov}(X,Y)=0-0\cdot E(Y)=0$. Men $Y$ er en funksjon av $X$: $P(Y=0\mid X=0)=1\ne P(Y=0)=\tfrac13$. Korrelasjon måler bare *lineær* sammenheng.
+        rubric:
+          - [2, 'Riktige definisjoner av disjunkt og uavhengig']
+          - [1, 'Ikke begge når sannsynlighetene er positive, med begrunnelse']
+          - [2, 'Eksempel på ukorrelert, men avhengig, med utregning']
+
+  - title: Flervalg
+    tasks:
+      - id: 4a
+        type: flervalg
+        points: 6
+        topics: [poisson-eksp, normal]
+        prompt: |
+          Et system består av tre komponenter i *serie*: systemet svikter når den første komponenten svikter. Levetidene er uavhengige og eksponentialfordelte med forventning 2, 3 og 6 år. La $T$ være systemets levetid. Hvilke utsagn er korrekte?
+        options:
+          - text: '$T$ er eksponentialfordelt med forventning 1 år'
+            correct: true
+            why: 'Minimum av uavhengige eksponentialer: ratene adderes, $\tfrac12+\tfrac13+\tfrac16=1$.'
+          - text: '$E(T)=11/3$ år'
+            why: 'Det er summen av forventningene. Minimum har mindre forventning enn hver komponent.'
+          - text: '$P(T>1)\approx0.368$'
+            correct: true
+            why: '$e^{-1}$.'
+          - text: 'Komponenten med forventet levetid 2 år svikter først med sannsynlighet 0.5'
+            correct: true
+            why: '$\lambda_1/(\lambda_1+\lambda_2+\lambda_3)=\tfrac12/1$.'
+          - text: 'Om komponentene sto i parallell, ville sannsynligheten for at systemet virker etter 1 år være ca. 0.017'
+            why: '0.017 er sannsynligheten for at *alle* har sviktet. Parallellsystemet virker med sannsynlighet ca. 0.983.'
+
+      - id: 4b
+        type: flervalg
+        points: 6
+        topics: [mle]
+        prompt: |
+          $X_1,\dots,X_n$ ($n\ge3$) er uavhengige med $E(X_i)=\mu$ og $V(X_i)=\sigma^2$. Vi ser på estimatorene $T_1=(X_1+X_n)/2$, $T_2=X_1+X_2-X_3$ og $T_3=\frac{n}{n+1}\bar X$. Hvilke utsagn er korrekte?
+        options:
+          - text: '$T_1$ er forventningsrett med varians $\sigma^2/2$'
+            correct: true
+          - text: '$T_2$ er forventningsrett'
+            correct: true
+            why: '$\mu+\mu-\mu=\mu$.'
+          - text: '$T_2$ har mindre varians enn $T_1$'
+            why: '$V(T_2)=3\sigma^2$, mye større enn $\sigma^2/2$.'
+          - text: '$\bar X$ har minst varians av $\bar X$, $T_1$ og $T_2$'
+            correct: true
+            why: '$\sigma^2/n\le\sigma^2/3<\sigma^2/2<3\sigma^2$.'
+          - text: '$T_3$ er forventningsrett'
+            why: '$E(T_3)=\frac{n}{n+1}\mu$, så biasen er $-\mu/(n+1)$.'
+
+      - id: 4c
+        type: flervalg
+        points: 6
+        topics: [kovarians]
+        prompt: |
+          $V(X)=4$, $V(Y)=9$ og $\text{Cov}(X,Y)=-3$. Hvilke utsagn er korrekte?
+        options:
+          - text: '$\rho(X,Y)=-0.5$'
+            correct: true
+            why: '$-3/(2\cdot3)$.'
+          - text: '$V(X+Y)=13$'
+            why: 'Kovariansleddet mangler: $4+9+2(-3)=7$.'
+          - text: '$V(2X-Y)=37$'
+            correct: true
+            why: '$4\cdot4+9-2\cdot2\cdot(-3)=16+9+12$.'
+          - text: '$\text{Cov}(X,\ X+Y)=1$'
+            correct: true
+            why: '$V(X)+\text{Cov}(X,Y)=4-3$.'
+          - text: '$\rho(-2X+1,\ Y)=-0.5$'
+            why: 'Negativ skalering snur fortegnet: $\rho=+0.5$. Konstanten påvirker ikke.'
+
+      - id: 4d
+        type: flervalg
+        points: 6
+        topics: [sannsynlighet]
+        prompt: |
+          2 % av befolkningen har en sykdom. En test er positiv for 95 % av de syke og for 10 % av de friske. Hvilke utsagn er korrekte?
+        options:
+          - text: 'P(positiv test) $=0.117$'
+            correct: true
+            why: '$0.02\cdot0.95+0.98\cdot0.10$.'
+          - text: 'P(syk | positiv) $\approx0.95$'
+            why: 'Det forveksler $P(+\mid\text{syk})$ med $P(\text{syk}\mid+)$.'
+          - text: 'P(syk | positiv) $\approx0.16$'
+            correct: true
+            why: '$0.019/0.117$ (Bayes).'
+          - text: 'P(syk | negativ) $\approx0.0011$'
+            correct: true
+            why: '$0.001/0.883$.'
+          - text: 'Med to positive tester (uavhengige gitt sykdomsstatus) er P(syk) $\approx0.90$'
+            why: '$\frac{0.02\cdot0.95^2}{0.02\cdot0.95^2+0.98\cdot0.1^2}\approx0.65$.'
